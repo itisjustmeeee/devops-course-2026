@@ -163,3 +163,45 @@ Status: active
 - публикуемые порты и адреса: app-app-1, app-db-1, 127.0.0.1:5000, 5432/tcp
 - именованные тома: app_db_data
 - конфигурация обратного прокси-сервера: lrwxrwxrwx 1 root root 38 Oct 18 10:50 devops-site -> /etc/nginx/sites-available/devops-site
+
+## 10. Ansible
+
+- Расположение проекта: devops-ci-app [ссылка на репозиторий](https://github.com/itisjustmeeee/devops-ci-app)
+- Управляющий и управляемый узлы:
+1. Управляющий узел: Ansible, inventory, playbooks, SSH-ключ
+2. Управляемый узел: devops-vm, 192.168.56.101, Ubuntu, Docker, Nginx, приложение
+- inventory: ansible/inventory/bootstrap.ini с user=vboxuser, ansible/inventory/prod.ini с user=devops и ansible_private_key_file
+- Учетные записи bootstrap и prod:
+1. Bootstrap - vboxuser - используется для первоначального подключения к виртуальной машине и выполнения базовой конфигурации
+2. Production - devops - используется для дальнейшего управления виртуальной машиной, развертывания приложения и выполнения проверок
+- Роли и их ответственность:
+1. base - базовая настройка системы. Отвечает за первоначальную настройку Ubuntu: настройка OpenSSL, настройка параметров TLS, обновление кэша APT, другие базовые системные настройки
+2. app - развертывание приложения. Отвечает за запуск приложения в Docker: добавление devops в группу docker, загрузка проверенного Docker-образа из GHCR, создание и запуск контейнера, проверка /health
+3. nginx - настройка обратного прокси. Отвечает за маршрутизацию HTTP-запросов к приложению: настройка конфигурации Nginx, отключение стандартного сайта, включение сайта приложения, управление службой Nginx, проверка конфигурации и ее перезагрузка через handlers
+- Адрес образа GHCR: ghcr.io/itisjustmeeee/devops-ci-app
+- Полный SHA: sha256:6a2ad6cba565a00c5bb03ae2d48080a0c8f5d8c57294afca51502a253bcd344e
+- Порт контейнера:
+1. app_host_port: 5001
+2. app_internal_port: 5000
+- health endpoint:
+1. При проверке на Виртуальной машине: http://127.0.0.1:5001/health
+2. При обращении через Nginx: http://192.168.56.101/health
+- Команды первичного и повторного запусков: Перед запуском необходимо, чтобы SSH-ключ был добавлен в агент:
+```bash
+eval "$(ssh-agent -s)"
+ssh-add /home/devops/.ssh/devops_vm
+```
+1. Первичный запуск через Bootstrap:
+```bash
+ansible-playbook -i inventory/bootstrap.ini site.yml --ask-pass --ask-become-pass
+```
+2. Повторный запуск через Production:
+```bash
+ansible-playbook -i inventory/prod.ini site.yml --ask-pass --ask-become-pass
+```
+- Команда read-only аудита:
+Для проверки используется файл verify.yml<br>
+Команда для запуска:
+```bash
+ansible-playbook -i inventory/prod.ini verify.yml
+```
